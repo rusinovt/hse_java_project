@@ -1,0 +1,7 @@
+/target/
+/.local-tools/
+/.env
+/.idea/
+*.iml
+*.log
+/Word-шаблоны/

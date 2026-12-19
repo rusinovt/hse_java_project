@@ -1,0 +1,14 @@
+ALTER TABLE companies ADD COLUMN archived BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE companies ADD COLUMN archived_owner_id BIGINT;
+ALTER TABLE companies MODIFY owner_id BIGINT NULL;
+ALTER TABLE accounts ADD COLUMN can_own_company BOOLEAN NOT NULL DEFAULT FALSE;
+UPDATE accounts SET can_own_company = TRUE WHERE id IN (SELECT owner_id FROM companies);
+ALTER TABLE transport_orders ADD COLUMN currency VARCHAR(3) NOT NULL DEFAULT 'KZT';
+ALTER TABLE transport_orders ADD COLUMN vat_included BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE transport_orders ADD COLUMN status_before_cancel VARCHAR(32);
+ALTER TABLE transport_orders ADD COLUMN pending_cancellation VARCHAR(250);
+ALTER TABLE trips ADD COLUMN currency VARCHAR(3) NOT NULL DEFAULT 'KZT';
+ALTER TABLE trips ADD COLUMN vat_included BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE trips ADD COLUMN route_details VARCHAR(500) NOT NULL DEFAULT '';
+ALTER TABLE trips ADD COLUMN carrier_phone VARCHAR(40) NOT NULL DEFAULT '';
+ALTER TABLE trips ADD COLUMN driver_phone VARCHAR(40) NOT NULL DEFAULT '';
