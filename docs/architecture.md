@@ -3,8 +3,8 @@
 ## Где основной код
 
 - [LogisticOnlyApplication.java](../src/main/java/kz/logisticonly/LogisticOnlyApplication.java) — точка входа. Метод `main` запускает Spring Boot.
-- [Orders.java](../src/main/java/kz/logisticonly/Orders.java) — основная серверная логика заказов и рейсов. HTTP-запросы к ней принимает [OrderApi.java](../src/main/java/kz/logisticonly/OrderApi.java).
-- [app.js](../src/main/resources/static/app.js) — основной код интерфейса. Здесь находятся экраны, формы, обработчики действий и запросы к серверу.
+- [Orders.java](../src/main/java/kz/logisticonly/order/Orders.java) — проверки доступа и общие операции с заказами. HTTP-запросы на создание и изменение заказа принимает [OrderApi.java](../src/main/java/kz/logisticonly/order/OrderApi.java).
+- [app.js](../src/main/resources/static/app.js) — запуск интерфейса и общие обработчики событий. Экраны и формы лежат в [static/js](../src/main/resources/static/js/).
 
 ## Как работает приложение
 
@@ -23,7 +23,8 @@ src/
       static/             Интерфейс браузера
         index.html        Входная страница
         style.css         Внешний вид и адаптивная раскладка
-        app.js            Экраны, формы и вызовы API
+        app.js            Запуск интерфейса
+        js/               Экраны, формы и вызовы API
       db/migration/       SQL-миграции Flyway
   test/
     java/kz/logisticonly/  Интеграционные тесты
@@ -32,23 +33,43 @@ target/                   Результаты сборки Maven
 .local-tools/             Локальные инструменты, база, журналы и резервные копии
 ```
 
+## Как найти нужный код
+
+Путь запроса на примере добавления рейса
+
+1. В `static/js/tripForm.js` логист заполняет форму. Функция `request` из `core.js` отправляет данные.
+2. В пакете `order` метод `TripApi.addTrip` принимает запрос. Формат полей задан в `OrderRequests.TripInput`.
+3. `SaveTrip` проверяет права через `Orders` и `Companies`, сохраняет рейс и добавляет событие в историю в одной транзакции.
+4. `OrderRepository` читает данные карточки. `MarginCalculator` рассчитывает маржу. В браузере результат показывает `detail.js`.
+
+Внутри пакетов классы разделены по задачам. Репозитории и класс `OrderPersistence` выполняют SQL, привязывают параметры и читают результаты. Сервисы работают с готовыми записями, проверяют права и управляют транзакциями. Flyway отвечает за изменения схемы.
+
+| Пакет | Где искать |
+| --- | --- |
+| `order` | `SaveOrder`, `SaveTrip`, `RemoveTrip`, `TrackTrip`, `ChangeStatus`, `CancelOrder`, `ReplaceOrder` |
+| `order` | `TripFinanceApi`, `SavePaymentPlan`, `SaveTripFinance`, `ExchangeRateValidator` |
+| `company` | `Companies` проверяет доступ, `CompanyOwnership` управляет владельцами и лимитами, `CompanyArchive` отвечает за архив, `RoleService` управляет ролями |
+| `finance` | `PeriodReport` считает итоги, `PeriodWorkbook` и `PaymentWorkbook` формируют Excel |
+| `document` | `WordDocuments` собирает значения, `WordTemplate` подставляет их в файл, `TransportPdfRenderer` и `PdfForm` формируют PDF |
+| `notification` | `Notifications` принимает запрос, `NotificationService` проверяет получателей, `NotificationRepository` выполняет SQL |
+
 ## Серверные файлы по функциям
 
 Все файлы таблицы лежат в `src/main/java/kz/logisticonly/`.
 
 | Функция | Файлы |
 | --- | --- |
-| Приглашения, регистрация, профили, создание администраторов и восстановление доступа | [AccountApi.java](../src/main/java/kz/logisticonly/AccountApi.java), [Accounts.java](../src/main/java/kz/logisticonly/Accounts.java), [Invitations.java](../src/main/java/kz/logisticonly/Invitations.java) |
-| Вход, ограничение попыток и независимые сессии вкладок | [SecurityConfig.java](../src/main/java/kz/logisticonly/SecurityConfig.java), [LoginAttempts.java](../src/main/java/kz/logisticonly/LoginAttempts.java), [TabSessions.java](../src/main/java/kz/logisticonly/TabSessions.java) |
-| Компании, участники, роли и проверка разрешений | [CompanyApi.java](../src/main/java/kz/logisticonly/CompanyApi.java), [Companies.java](../src/main/java/kz/logisticonly/Companies.java) |
-| Заказы, рейсы, статусы, закрытие, отмена и замена заказа | [OrderApi.java](../src/main/java/kz/logisticonly/OrderApi.java), [Orders.java](../src/main/java/kz/logisticonly/Orders.java) |
-| Временный доступ коллеги к заказу | [Delegations.java](../src/main/java/kz/logisticonly/Delegations.java) |
-| Справочники заказчиков и перевозчиков, реквизиты юрлиц | [DirectoryApi.java](../src/main/java/kz/logisticonly/DirectoryApi.java), [LegalEntities.java](../src/main/java/kz/logisticonly/LegalEntities.java) |
-| Частичные оплаты, пересчёт в тенге, доплаты и чистая прибыль | [Settlements.java](../src/main/java/kz/logisticonly/Settlements.java) |
-| Реестр финдиректора, аналитика за период и Excel через Apache POI | [FinanceRegister.java](../src/main/java/kz/logisticonly/FinanceRegister.java) |
-| Выгрузка счёта, заявки и возврата в Word по шаблонам через Apache POI | [WordDocuments.java](../src/main/java/kz/logisticonly/WordDocuments.java), [шаблоны](../src/main/resources/templates/transport) |
-| Совместимость с прежним API выпуска PDF | [TransportDocuments.java](../src/main/java/kz/logisticonly/TransportDocuments.java) |
-| Ошибки API и преобразование их в HTTP-ответы | [ApiException.java](../src/main/java/kz/logisticonly/ApiException.java) |
+| Приглашения, регистрация, профили, создание администраторов и восстановление доступа | [AccountApi.java](../src/main/java/kz/logisticonly/account/AccountApi.java), [Accounts.java](../src/main/java/kz/logisticonly/account/Accounts.java), [Invitations.java](../src/main/java/kz/logisticonly/account/Invitations.java) |
+| Вход, ограничение попыток и независимые сессии вкладок | [SecurityConfig.java](../src/main/java/kz/logisticonly/security/SecurityConfig.java), [LoginAttempts.java](../src/main/java/kz/logisticonly/security/LoginAttempts.java), [TabSessions.java](../src/main/java/kz/logisticonly/security/TabSessions.java) |
+| Компании, участники, роли и проверка разрешений | [CompanyApi.java](../src/main/java/kz/logisticonly/company/CompanyApi.java), [Companies.java](../src/main/java/kz/logisticonly/company/Companies.java) |
+| Заказы, рейсы, статусы, закрытие, отмена и замена заказа | [OrderApi.java](../src/main/java/kz/logisticonly/order/OrderApi.java), [Orders.java](../src/main/java/kz/logisticonly/order/Orders.java) |
+| Временный доступ коллеги к заказу | [Delegations.java](../src/main/java/kz/logisticonly/order/Delegations.java) |
+| Справочники заказчиков и перевозчиков, реквизиты юрлиц | [DirectoryApi.java](../src/main/java/kz/logisticonly/directory/DirectoryApi.java), [LegalEntities.java](../src/main/java/kz/logisticonly/directory/LegalEntities.java) |
+| Частичные оплаты, пересчёт в тенге, доплаты и чистая прибыль | [Settlements.java](../src/main/java/kz/logisticonly/finance/Settlements.java) |
+| Реестр финдиректора, аналитика за период и Excel через Apache POI | [FinanceRegister.java](../src/main/java/kz/logisticonly/finance/FinanceRegister.java) |
+| Выгрузка счёта, заявки и возврата в Word по шаблонам через Apache POI | [WordDocuments.java](../src/main/java/kz/logisticonly/document/WordDocuments.java), [шаблоны](../src/main/resources/templates/transport) |
+| Совместимость с прежним API выпуска PDF | [TransportDocuments.java](../src/main/java/kz/logisticonly/document/TransportDocuments.java) |
+| Ошибки API и преобразование их в HTTP-ответы | [ApiException.java](../src/main/java/kz/logisticonly/common/ApiException.java) |
 
 ## База, тесты и запуск
 

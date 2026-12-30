@@ -15,7 +15,7 @@ cd C:\codes\java
 powershell -NoProfile -ExecutionPolicy RemoteSigned -File .\start-local.ps1
 ```
 
-Откройте [http://127.0.0.1:8080/](http://127.0.0.1:8080/) и войдите под администратором. Для остановки приложения выполните:
+Откройте [http://127.0.0.1:8080/](http://127.0.0.1:8080/) для входа сотрудника или [http://127.0.0.1:8081/](http://127.0.0.1:8081/) для входа администратора. Для остановки приложения выполните:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy RemoteSigned -File .\start-local.ps1 -Stop
@@ -31,7 +31,7 @@ Docker Compose одновременно запускает приложение 
 docker compose up --build
 ```
 
-После запуска откройте [http://localhost:8080/](http://localhost:8080/). Для остановки используйте `docker compose down`. Данные MySQL сохраняются в томе `mysql_data`.
+После запуска откройте [http://localhost:8080/](http://localhost:8080/) для сотрудников и [http://localhost:8081/](http://localhost:8081/) для администратора. Для остановки используйте `docker compose down`. Данные MySQL сохраняются в томе `mysql_data`. На VPS админский адрес открывается через [SSH-туннель](docs/guide.md#вход-администратора-на-vps).
 
 ## Основной сценарий
 

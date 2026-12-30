@@ -1,4 +1,5 @@
 package kz.logisticonly;
+import kz.logisticonly.security.LoginAttempts;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

@@ -7,6 +7,7 @@ import org.flywaydb.core.api.migration.Context;
 public class V8__company_limits_and_documents extends BaseJavaMigration {
     @Override
     public void migrate(Context context) throws Exception {
+        // Миграция добавляет новые поля компаний, заказов и таблицу документов.
         var connection = context.getConnection();
         boolean mysql = connection.getMetaData().getDatabaseProductName().equals("MySQL");
         try (Statement sql = connection.createStatement()) {

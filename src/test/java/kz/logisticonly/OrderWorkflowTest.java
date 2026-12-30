@@ -1,4 +1,7 @@
 package kz.logisticonly;
+import kz.logisticonly.account.Accounts;
+import kz.logisticonly.finance.Settlements;
+import kz.logisticonly.order.Orders;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -23,7 +26,8 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "spring.datasource.url=${TEST_DB_URL:jdbc:h2:mem:workflow;MODE=MySQL;DB_CLOSE_DELAY=-1}",
         "spring.datasource.username=${TEST_DB_USER:sa}", "spring.datasource.password=${TEST_DB_PASSWORD:}",
-        "app.admin-email=admin@demo.example", "app.admin-password=Admin-demo-7891"
+        "app.admin-email=admin@demo.example", "app.admin-password=Admin-demo-7891",
+        "app.admin-listener.enabled=false"
 })
 class OrderWorkflowTest {
     private static final String PASSWORD = "Test-demo-7145";
@@ -36,6 +40,17 @@ class OrderWorkflowTest {
     @AfterEach
     void logoutInviter() throws Exception {
         if (inviter != null) inviter.json("POST", "/api/auth/logout", null, 204);
+    }
+
+    @Test
+    void loadsBrowserModulesBeforeLogin() throws Exception {
+        var client = HttpClient.newHttpClient();
+        for (String path : java.util.List.of("/", "/app.js", "/js/core.js", "/js/auth.js", "/js/navigation.js")) {
+            var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).build();
+            var response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            assertThat(response.statusCode()).as(path).isEqualTo(200);
+            assertThat(response.body()).contains(path.equals("/") ? "type=\"module\"" : "import ");
+        }
     }
 
     @Test
@@ -121,6 +136,12 @@ class OrderWorkflowTest {
         employee.login(PASSWORD, 204);
         assertThat(companyPath(employee)).isEqualTo(company);
         assertThat(employee.json("GET", "/api/companies", null, 200).size()).isEqualTo(1);
+        var assignments = employee.json("GET", "/api/account/assignments", null, 200);
+        assertThat(assignments.size()).isEqualTo(1);
+        assertThat(assignments.at("/0/roleId").asLong()).isEqualTo(role);
+        assertThat(assignments.at("/0/roleName").asText()).isNotBlank();
+        assertThat(assignments.at("/0/companyId").asLong())
+                .isEqualTo(Long.parseLong(company.substring(company.lastIndexOf('/') + 1)));
         employee.json("GET", otherCompany + "/orders", null, 404);
     }
 
@@ -510,6 +531,9 @@ class OrderWorkflowTest {
         long client = owner.json("GET", company + "/directory?kind=CLIENT", null, 200).get(0).get("id").asLong();
         var fields = Map.of("client", "Черновик", "clientId", client, "origin", "Алматы", "destination", "Астана", "cargo", "Паллеты",
                 "loadDate", "2027-01-03", "deliveryDate", "2027-01-05", "income", "500.21", "currency", "USD");
+        var invalidOrder = new java.util.HashMap<>(fields);
+        invalidOrder.put("clientId", -1L);
+        owner.json("POST", company + "/orders", invalidOrder, 400);
         var order = owner.json("POST", company + "/orders", fields, 201);
         assertThat(order.at("/order/clientTaxId").asText()).isEqualTo("012345678901");
         String detail = company + "/orders/" + order.at("/order/id").asLong();
@@ -518,11 +542,18 @@ class OrderWorkflowTest {
         trip.put("currency", "EUR");
         trip.put("vehicle", "А123bc");
         trip.put("routeDetails", "Заезд на склад");
+        var invalidTrip = new java.util.HashMap<>(trip);
+        invalidTrip.put("carrierId", -1L);
+        owner.json("POST", detail + "/trips", invalidTrip, 400);
         var withTrip = owner.json("POST", detail + "/trips", trip, 201);
         assertThat(withTrip.at("/order/finance/margin").isNull()).isTrue();
         assertThat(withTrip.at("/trips/0/vehicle").asText()).isEqualTo("А123BC");
         long tripId = withTrip.at("/trips/0/id").asLong();
         String finance = detail + "/trips/" + tripId + "/finance";
+        owner.json("PUT", finance, Map.of("fromCurrency", "EUR", "toCurrency", "USD",
+                "exchangeSource", "Демо банк"), 400);
+        owner.json("PUT", finance, Map.of("fromCurrency", "EUR", "toCurrency", "USD",
+                "exchangeRecordedAt", "2027-01-05T14:30"), 400);
         owner.json("PUT", finance, Map.of("fromCurrency", "USD", "toCurrency", "EUR", "exchangeRate", "1.1234567891"), 409);
         owner.json("PUT", finance, Map.of("fromCurrency", "EUR", "toCurrency", "USD", "vatPercent", "100.0001"), 400);
         var rated = owner.json("PUT", finance, Map.of("fromCurrency", "EUR", "toCurrency", "USD", "exchangeRate", "1.1234567891",

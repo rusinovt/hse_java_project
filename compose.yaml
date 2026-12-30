@@ -22,10 +22,12 @@ services:
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       SESSION_SECURE: ${SESSION_SECURE:-false}
+      ADMIN_BIND_ADDRESS: 0.0.0.0
     depends_on:
       mysql:
         condition: service_healthy
     ports:
       - "127.0.0.1:${APP_PORT:-8080}:8080"
+      - "127.0.0.1:${ADMIN_PORT:-8081}:8081"
 volumes:
   mysql_data:
